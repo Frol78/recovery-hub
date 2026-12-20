@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>New You — Трансформация и контроль [ВЕРСИЯ 3.1]</title>
+<title>New You — Трансформация и контроль [ВЕРСИЯ 3.2]</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
@@ -274,6 +274,10 @@ body {
                 <h4 class="text-xs font-bold text-amber-400 uppercase tracking-widest mb-3">💪 Тренировки за этот день</h4>
                 <div id="modal-workouts-list" class="space-y-2 text-sm text-gray-300"></div>
             </div>
+            <div id="modal-sport-wrapper" class="bg-bmwDeep p-5 rounded-2xl border border-bmwBorder hidden">
+                <h4 class="text-xs font-bold text-blue-400 uppercase tracking-widest mb-3">🏋️ Спорт за этот день</h4>
+                <div id="modal-sport-list" class="space-y-2 text-sm text-gray-300"></div>
+            </div>
         </div>
         <div class="mt-8 pt-4 border-t border-bmwBorder flex justify-between items-center">
             <button onclick="toggleDayStatusModal()" id="modal-toggle-status-btn" class="px-5 py-3 bg-bmwDeep hover:bg-bmwBorder text-blue-400 font-bold rounded-xl text-xs border border-blue-500/40">🔄 Изменить статус дня</button>
@@ -358,6 +362,8 @@ body {
 
             <!-- 🛡️ ФОКУС ДНЯ (АКСИОМА) -->
             <div id="axiom-daily-display"></div>
+
+            <div id="overview-day-exercise" class="hidden"></div>
 
             <!-- МИНИ-ВИДЖЕТ ЦЕЛИ -->
             <div id="overview-goal-widget" class="spotlight-card bg-bmwDark p-7 sm:p-8 rounded-2xl bmw-border-glow hidden">
@@ -686,6 +692,79 @@ body {
 
         <!-- 💪 ВКЛАДКА 5: ТЕЛО И СПОРТ -->
         <div id="tab-body" class="tab-content space-y-8">
+
+            <!-- ⚡ УПРАЖНЕНИЕ ПО ДНЮ (отдельный список) -->
+            <div class="spotlight-card bg-bmwDark p-8 sm:p-10 rounded-2xl bmw-border-glow">
+                <p class="fork-eyebrow mb-2">Отдельный список</p>
+                <h2 class="text-xl font-bold text-white mb-2">⚡ Упражнение по дню</h2>
+                <p class="text-sm text-gray-400 mb-6">Одно упражнение на сегодня — выпадает само и держится до конца дня. Живёт отдельно от базы тренировок.</p>
+                <div id="day-exercise-card"></div>
+                <div class="mt-7 pt-6 border-t border-bmwBorder">
+                    <h3 class="text-xs font-bold text-blue-400 uppercase tracking-widest mb-3">Список упражнений «по дню»</h3>
+                    <form onsubmit="addDayExercise(event)" class="flex flex-col sm:flex-row gap-3 mb-4">
+                        <input type="text" id="day-exercise-input" maxlength="200" placeholder="Напр. Вис на турнике 2 минуты" class="flex-1 px-5 py-4 bg-bmwDeep border border-bmwBorder rounded-xl text-white text-sm placeholder-gray-600 focus:outline-none focus:border-blue-500">
+                        <button type="submit" class="px-6 py-4 bmw-btn text-white font-bold rounded-xl text-sm whitespace-nowrap">➕ Добавить</button>
+                    </form>
+                    <div id="day-exercises-admin" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <!-- 🏋️ КОНСТРУКТОР ТРЕНИРОВКИ -->
+            <div class="spotlight-card bg-bmwDark p-8 sm:p-10 rounded-2xl bmw-border-glow">
+                <p class="fork-eyebrow mb-2">Конструктор</p>
+                <h2 class="text-xl font-bold text-white mb-2">🏋️ Тренировка на сегодня</h2>
+                <p class="text-sm text-gray-400 mb-6">Выбери тип и количество упражнений под свободное время — система сама подберёт расклад (руки / ноги поровну).</p>
+
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                    <button type="button" id="wt-strength" onclick="setWorkoutType('strength')" class="py-4 rounded-xl text-sm font-bold transition-all">💪 Силовая</button>
+                    <button type="button" id="wt-yoga" onclick="setWorkoutType('yoga')" class="py-4 rounded-xl text-sm font-bold transition-all">🧘 Йога</button>
+                </div>
+                <p id="wt-hint" class="text-xs text-gray-500 mb-6 leading-relaxed"></p>
+
+                <p class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Сколько упражнений</p>
+                <div id="wt-counts" class="flex flex-wrap gap-2 mb-6">
+                    <button type="button" data-wtcount="3" onclick="setWorkoutCount(3)" class="px-5 py-3 rounded-xl text-sm font-bold border border-bmwBorder bg-bmwDeep text-gray-300">3</button>
+                    <button type="button" data-wtcount="4" onclick="setWorkoutCount(4)" class="px-5 py-3 rounded-xl text-sm font-bold border border-bmwBorder bg-bmwDeep text-gray-300">4</button>
+                    <button type="button" data-wtcount="5" onclick="setWorkoutCount(5)" class="px-5 py-3 rounded-xl text-sm font-bold border border-bmwBorder bg-bmwDeep text-gray-300">5</button>
+                    <button type="button" data-wtcount="6" onclick="setWorkoutCount(6)" class="px-5 py-3 rounded-xl text-sm font-bold border border-bmwBorder bg-bmwDeep text-gray-300">6</button>
+                    <button type="button" data-wtcount="8" onclick="setWorkoutCount(8)" class="px-5 py-3 rounded-xl text-sm font-bold border border-bmwBorder bg-bmwDeep text-gray-300">8</button>
+                    <button type="button" data-wtcount="10" onclick="setWorkoutCount(10)" class="px-5 py-3 rounded-xl text-sm font-bold border border-bmwBorder bg-bmwDeep text-gray-300">10</button>
+                </div>
+
+                <button type="button" onclick="generateWorkout()" class="w-full py-5 bmw-btn text-white font-bold rounded-xl text-base">⚡ Подобрать тренировку</button>
+
+                <div id="generated-workout" class="mt-7"></div>
+            </div>
+
+            <!-- 📚 БАЗА УПРАЖНЕНИЙ -->
+            <div class="spotlight-card bg-bmwDark p-8 sm:p-10 rounded-2xl bmw-border-glow">
+                <h2 class="text-xl font-bold text-white mb-2">📚 База упражнений</h2>
+                <p class="text-sm text-gray-400 mb-6">Твои упражнения для силовых и йоги. Отсюда конструктор их и берёт.</p>
+                <form onsubmit="addExercise(event)" class="flex flex-col sm:flex-row gap-3 mb-8">
+                    <input type="text" id="exercise-name" maxlength="150" placeholder="Напр. Отжимания" class="flex-1 px-5 py-4 bg-bmwDeep border border-bmwBorder rounded-xl text-white text-sm placeholder-gray-600 focus:outline-none focus:border-blue-500">
+                    <select id="exercise-group" class="px-4 py-4 bg-bmwDeep border border-bmwBorder rounded-xl text-white text-sm">
+                        <option value="arms">💪 Руки / верх</option>
+                        <option value="legs">🦵 Ноги</option>
+                        <option value="yoga">🧘 Йога</option>
+                    </select>
+                    <button type="submit" class="px-6 py-4 bmw-btn text-white font-bold rounded-xl text-sm whitespace-nowrap">➕ Добавить</button>
+                </form>
+                <div id="exercise-base"></div>
+            </div>
+
+            <!-- 📊 ДИНАМИКА -->
+            <div class="spotlight-card bg-bmwDark p-8 sm:p-10 rounded-2xl bmw-border-glow">
+                <h2 class="text-xl font-bold text-white mb-2">📊 Динамика тренировок</h2>
+                <p class="text-sm text-gray-400 mb-6">Сколько и чего ты реально сделал.</p>
+                <div id="workout-stats-counters" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-7"></div>
+                <h3 class="text-xs font-bold text-blue-400 uppercase tracking-widest mb-3">Активность за 14 дней</h3>
+                <div id="workout-stats-bars" class="flex items-end gap-1.5 mb-8"></div>
+                <h3 class="text-xs font-bold text-blue-400 uppercase tracking-widest mb-3">Топ упражнений</h3>
+                <div id="workout-stats-top" class="space-y-2 mb-8"></div>
+                <h3 class="text-xs font-bold text-blue-400 uppercase tracking-widest mb-3">История тренировок</h3>
+                <div id="workout-history" class="space-y-3 max-h-96 overflow-y-auto pr-1"></div>
+            </div>
+
             <div class="spotlight-card bg-bmwDark p-8 sm:p-10 rounded-2xl bmw-border-glow">
                 <h2 class="text-xl font-bold text-white mb-2">📋 Доска стратегии и заметок (Спорт)</h2>
                 <p class="text-sm text-gray-400 mb-6">Свободное поле для твоих правил, акцентов по спине и планов.</p>
@@ -728,7 +807,7 @@ body {
     </div>
 </div>
 <script>
-let STATE = {profile:null,marks:{},balance_logs:[],cbt_records:[],letters:[],workouts:[],daily_goals:[],board_content:'',storage:{persistent:false,dir:''},life_goal:null,goal_steps:[],urge_logs:[],axioms:[]};
+let STATE = {profile:null,marks:{},balance_logs:[],cbt_records:[],letters:[],workouts:[],daily_goals:[],board_content:'',storage:{persistent:false,dir:''},life_goal:null,goal_steps:[],urge_logs:[],axioms:[],exercises:[],day_exercises:[],day_exercise_today:null,workout_sessions:[],workout_stats:{},activity:{}};
 let stagedWorkouts = [];
 let chartInstance = null;
 let forkChartInstance = null;
@@ -835,6 +914,12 @@ function applyState(payload){
     if(!STATE.goal_steps)STATE.goal_steps=[];
     if(!STATE.urge_logs)STATE.urge_logs=[];
     if(!STATE.axioms)STATE.axioms=[];
+    if(!STATE.exercises)STATE.exercises=[];
+    if(!STATE.day_exercises)STATE.day_exercises=[];
+    if(typeof STATE.day_exercise_today==='undefined')STATE.day_exercise_today=null;
+    if(!STATE.workout_sessions)STATE.workout_sessions=[];
+    if(!STATE.workout_stats)STATE.workout_stats={};
+    if(!STATE.activity)STATE.activity={};
     if(typeof STATE.life_goal==='undefined')STATE.life_goal=null;
     if(!STATE.storage)STATE.storage={persistent:false,dir:''};
 }
@@ -1325,9 +1410,40 @@ function keyOf(d){return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.get
 function todayKey(){return keyOf(new Date());}
 function calRenderWeekdays(){const wrap=document.getElementById('cal-weekdays');if(!wrap)return;wrap.innerHTML=CAL_WEEKDAYS.map(w=>`<div class="text-center text-[10px] font-bold text-gray-400 pb-2">${w}</div>`).join('');}
 function calRenderStats(){const marks=STATE.marks||{};let streak=0,best=0,wins=0;let current=new Date();for(let i=0;i<365;i++){const key=keyOf(current);const m=marks[key];if(m&&m.status==='win'){streak++;wins++;best=Math.max(best,streak);}else if(m&&m.status==='slip'){best=Math.max(best,streak);streak=0;}current.setDate(current.getDate()-1);}const pct=wins>0?Math.round((wins/365)*100):0;document.getElementById('cal-stat-streak').innerText=streak;document.getElementById('cal-stat-best').innerText=best;document.getElementById('cal-stat-wins').innerText=wins;document.getElementById('cal-stat-pct').innerText=pct+'%';}
-function calRenderGrid(){const grid=document.getElementById('cal-grid');const label=document.getElementById('cal-month-label');if(!grid)return;const marks=STATE.marks||{};const tKey=todayKey();if(label)label.innerText=CAL_MONTHS[calViewMonth]+' '+calViewYear;const first=new Date(calViewYear,calViewMonth,1);const daysInMonth=new Date(calViewYear,calViewMonth+1,0).getDate();const offset=first.getDay()===0?6:first.getDay()-1;let html='';for(let i=0;i<offset;i++)html+='<div></div>';for(let d=1;d<=daysInMonth;d++){const cur=new Date(calViewYear,calViewMonth,d);const key=keyOf(cur);const mark=marks[key]||null;const isSlip=mark&&mark.status==='slip';let cls=mark&&mark.status==='win'?'bg-[#3B82F6] text-white':(isSlip?'bg-[#7F1D1D] text-red-200':'bg-bmwDeep text-gray-300');if(key===tKey)cls+=' border-2 border-blue-500';const dot=isSlip?'<span class="block w-[5px] h-[5px] rounded-full bg-red-300 mt-[2px]"></span>':'';html+=`<button type="button" onclick="openDayModal('${key}')" class="aspect-square rounded-xl border border-bmwBorder ${cls} text-sm font-bold flex flex-col items-center justify-center hover:border-blue-400 transition-all">${d}${dot}</button>`;}grid.innerHTML=html;}
+function calRenderGrid(){
+    const grid=document.getElementById('cal-grid');
+    const label=document.getElementById('cal-month-label');
+    if(!grid)return;
+    const marks=STATE.marks||{};
+    const act=STATE.activity||{};
+    const tKey=todayKey();
+    if(label)label.innerText=CAL_MONTHS[calViewMonth]+' '+calViewYear;
+    const first=new Date(calViewYear,calViewMonth,1);
+    const daysInMonth=new Date(calViewYear,calViewMonth+1,0).getDate();
+    const offset=first.getDay()===0?6:first.getDay()-1;
+    let html='';
+    for(let i=0;i<offset;i++)html+='<div></div>';
+    for(let d=1;d<=daysInMonth;d++){
+        const cur=new Date(calViewYear,calViewMonth,d);
+        const key=keyOf(cur);
+        const mark=marks[key]||null;
+        const a=act[key]||null;
+        const isSlip=mark&&mark.status==='slip';
+        let cls=mark&&mark.status==='win'?'bg-[#3B82F6] text-white':(isSlip?'bg-[#7F1D1D] text-red-200':'bg-bmwDeep text-gray-300');
+        if(key===tKey)cls+=' border-2 border-blue-500';
+        let icons='';
+        if(a){
+            if(a.s>0)icons+='<span class="leading-none">💪</span>';
+            if(a.y>0)icons+='<span class="leading-none">🧘</span>';
+            if(a.d)icons+='<span class="leading-none">⚡</span>';
+        }
+        const dot=isSlip?'<span class="block w-[5px] h-[5px] rounded-full bg-red-300 mt-[2px]"></span>':'';
+        html+=`<button type="button" onclick="openDayModal('${key}')" class="aspect-square rounded-xl border border-bmwBorder ${cls} text-sm font-bold flex flex-col items-center justify-center hover:border-blue-400 transition-all">${d}${dot}<span class="flex gap-[2px] mt-[2px] text-[10px] h-[12px]">${icons}</span></button>`;
+    }
+    grid.innerHTML=html;
+}
 
-async function openDayModal(key){currentModalDay=key;const modal=document.getElementById('day-modal');modal.classList.remove('hidden');document.getElementById('modal-day-title').innerText=key;document.getElementById('modal-day-status').innerText='Загрузка дневника...';document.getElementById('modal-goals-list').innerHTML='Загрузка...';document.getElementById('modal-balance-view').innerHTML='Загрузка...';document.getElementById('modal-workouts-wrapper').classList.add('hidden');try{const data=await api('/api/day-details?day='+encodeURIComponent(key));if(!data.ok)return;let statusText='⚪ День внесен в сетку';if(data.status==='win')statusText='🟢 Победа (Чистый день)';else if(data.status==='slip')statusText='🔴 Срыв / Тяжелый день';document.getElementById('modal-day-status').innerText=statusText;const slipBlock=document.getElementById('modal-slip-analysis');const slipContent=document.getElementById('modal-slip-content');if(data.slip_analysis&&data.status==='slip'){slipBlock.classList.remove('hidden');const sa=data.slip_analysis;let sh='';if(sa.trigger)sh+='<div><span class="text-gray-500 text-xs">Триггер:</span> '+escapeHtml(sa.trigger)+'</div>';if(sa.feelings)sh+='<div><span class="text-gray-500 text-xs">Чувства:</span> '+escapeHtml(sa.feelings)+'</div>';if(sa.prevention)sh+='<div><span class="text-gray-500 text-xs">Иначе:</span> '+escapeHtml(sa.prevention)+'</div>';slipContent.innerHTML=sh||'<span class="text-gray-500 text-xs">Разбор не заполнен</span>';}else{slipBlock.classList.add('hidden');}if(data.goals&&data.goals.length>0){document.getElementById('modal-goals-list').innerHTML=data.goals.map(g=>`<div class="flex items-center gap-2 text-sm"><input type="checkbox" ${g.completed?'checked':''} class="bmw-checkbox" disabled><span class="${g.completed?'line-through text-gray-500':'text-white'}">${escapeHtml(g.text)}</span></div>`).join('');}else{document.getElementById('modal-goals-list').innerHTML='<p class="text-gray-500 text-xs">Нет целей за этот день</p>';}if(data.balance&&(data.balance.boosters.length>0||data.balance.traps.length>0)){let balanceHtml='';if(data.balance.boosters.length>0){balanceHtml+='<div class="text-sm break-words"><span class="font-bold text-blue-400">🟢 Бустеры:</span> '+escapeHtml(data.balance.boosters.join(', '))+'</div>';}if(data.balance.traps.length>0){balanceHtml+='<div class="text-sm break-words"><span class="font-bold text-red-400">🔴 Ловушки:</span> '+escapeHtml(data.balance.traps.join(', '))+'</div>';}balanceHtml+='<div class="text-sm font-bold mt-2">Индекс: <span class="text-blue-400">'+data.balance.index+'</span></div>';document.getElementById('modal-balance-view').innerHTML=balanceHtml;}else{document.getElementById('modal-balance-view').innerHTML='<p class="text-gray-500 text-xs">Нет данных о балансе</p>';}if(data.workouts&&data.workouts.length>0){document.getElementById('modal-workouts-wrapper').classList.remove('hidden');document.getElementById('modal-workouts-list').innerHTML=data.workouts.map(w=>`<div class="text-sm break-words"><span class="text-amber-400 font-bold">${escapeHtml(w.workout_type)}</span>: ${escapeHtml(w.exercise_name)} (${escapeHtml(w.reps_data)})</div>`).join('');}}catch(e){console.error(e);toast('Ошибка загрузки дневника',true);}}
+async function openDayModal(key){currentModalDay=key;const modal=document.getElementById('day-modal');modal.classList.remove('hidden');document.getElementById('modal-day-title').innerText=key;document.getElementById('modal-day-status').innerText='Загрузка дневника...';document.getElementById('modal-goals-list').innerHTML='Загрузка...';document.getElementById('modal-balance-view').innerHTML='Загрузка...';document.getElementById('modal-workouts-wrapper').classList.add('hidden');try{const data=await api('/api/day-details?day='+encodeURIComponent(key));if(!data.ok)return;let statusText='⚪ День внесен в сетку';if(data.status==='win')statusText='🟢 Победа (Чистый день)';else if(data.status==='slip')statusText='🔴 Срыв / Тяжелый день';document.getElementById('modal-day-status').innerText=statusText;const slipBlock=document.getElementById('modal-slip-analysis');const slipContent=document.getElementById('modal-slip-content');if(data.slip_analysis&&data.status==='slip'){slipBlock.classList.remove('hidden');const sa=data.slip_analysis;let sh='';if(sa.trigger)sh+='<div><span class="text-gray-500 text-xs">Триггер:</span> '+escapeHtml(sa.trigger)+'</div>';if(sa.feelings)sh+='<div><span class="text-gray-500 text-xs">Чувства:</span> '+escapeHtml(sa.feelings)+'</div>';if(sa.prevention)sh+='<div><span class="text-gray-500 text-xs">Иначе:</span> '+escapeHtml(sa.prevention)+'</div>';slipContent.innerHTML=sh||'<span class="text-gray-500 text-xs">Разбор не заполнен</span>';}else{slipBlock.classList.add('hidden');}if(data.goals&&data.goals.length>0){document.getElementById('modal-goals-list').innerHTML=data.goals.map(g=>`<div class="flex items-center gap-2 text-sm"><input type="checkbox" ${g.completed?'checked':''} class="bmw-checkbox" disabled><span class="${g.completed?'line-through text-gray-500':'text-white'}">${escapeHtml(g.text)}</span></div>`).join('');}else{document.getElementById('modal-goals-list').innerHTML='<p class="text-gray-500 text-xs">Нет целей за этот день</p>';}if(data.balance&&(data.balance.boosters.length>0||data.balance.traps.length>0)){let balanceHtml='';if(data.balance.boosters.length>0){balanceHtml+='<div class="text-sm break-words"><span class="font-bold text-blue-400">🟢 Бустеры:</span> '+escapeHtml(data.balance.boosters.join(', '))+'</div>';}if(data.balance.traps.length>0){balanceHtml+='<div class="text-sm break-words"><span class="font-bold text-red-400">🔴 Ловушки:</span> '+escapeHtml(data.balance.traps.join(', '))+'</div>';}balanceHtml+='<div class="text-sm font-bold mt-2">Индекс: <span class="text-blue-400">'+data.balance.index+'</span></div>';document.getElementById('modal-balance-view').innerHTML=balanceHtml;}else{document.getElementById('modal-balance-view').innerHTML='<p class="text-gray-500 text-xs">Нет данных о балансе</p>';}renderModalSport(data);if(data.workouts&&data.workouts.length>0){document.getElementById('modal-workouts-wrapper').classList.remove('hidden');document.getElementById('modal-workouts-list').innerHTML=data.workouts.map(w=>`<div class="text-sm break-words"><span class="text-amber-400 font-bold">${escapeHtml(w.workout_type)}</span>: ${escapeHtml(w.exercise_name)} (${escapeHtml(w.reps_data)})</div>`).join('');}}catch(e){console.error(e);toast('Ошибка загрузки дневника',true);}}
 function closeDayModal(){document.getElementById('day-modal').classList.add('hidden');}
 function toggleDayStatusModal(){if(!currentModalDay)return;const mark=STATE.marks[currentModalDay];const status=!mark||mark.status!=='win'?'win':'slip';send('/api/mark',{day:currentModalDay,status:status,note:mark?mark.note:''}).then(()=>{toast(status==='win'?'✓ День отмечен как победа':'✗ День отмечен как срыв');openDayModal(currentModalDay);});}
 function calShiftMonth(delta){calViewMonth+=delta;if(calViewMonth>11){calViewMonth=0;calViewYear++;}if(calViewMonth<0){calViewMonth=11;calViewYear--;}calRenderGrid();}
@@ -1337,6 +1453,397 @@ const QUOTES=['Боль — это слабость, покидающая тел
 function changeQuote(){document.getElementById('quote-box').innerText='«'+QUOTES[Math.floor(Math.random()*QUOTES.length)]+'»';}
 
 function initLiveTimer(startTimeStr){const startTime=new Date(startTimeStr);if(timerInterval)clearInterval(timerInterval);const tick=()=>{const diff=Math.max(0,new Date()-startTime);const days=Math.floor(diff/86400000);const hours=Math.floor((diff%86400000)/3600000);const mins=Math.floor((diff%3600000)/60000);const secs=Math.floor((diff%60000)/1000);document.getElementById('timer-days').innerText=pad2(days);document.getElementById('timer-hours').innerText=pad2(hours);document.getElementById('timer-mins').innerText=pad2(mins);document.getElementById('timer-secs').innerText=pad2(secs);};tick();timerInterval=setInterval(tick,1000);}
+
+
+/* ===================== СПОРТ 3.2 ===================== */
+let workoutType = '';
+let workoutCount = 6;
+let workoutDraft = null;
+let workoutTypeTouched = false;
+
+const GROUP_BADGE = {arms:'text-blue-400', legs:'text-amber-400', yoga:'text-emerald-400'};
+
+function wtLabel(t){ return t === 'yoga' ? '🧘 Йога' : '💪 Силовая'; }
+
+function initWorkoutType(){
+    if (workoutTypeTouched && workoutType) return;
+    const last = (STATE.workout_stats && STATE.workout_stats.last_wtype) || '';
+    workoutType = (last === 'strength') ? 'yoga' : 'strength';
+}
+
+function setWorkoutType(t){
+    workoutType = t;
+    workoutTypeTouched = true;
+    workoutDraft = null;
+    renderWorkoutControls();
+    renderGeneratedWorkout();
+}
+
+function setWorkoutCount(n){ workoutCount = n; renderWorkoutControls(); }
+
+function renderWorkoutControls(){
+    const bs = document.getElementById('wt-strength');
+    const by = document.getElementById('wt-yoga');
+    if (!bs || !by) return;
+    initWorkoutType();
+
+    const activeCls = 'py-4 rounded-xl text-sm font-bold transition-all bg-blue-600 text-white border border-blue-400 shadow-[0_0_20px_rgba(59,130,246,0.35)]';
+    const idleCls = 'py-4 rounded-xl text-sm font-bold transition-all bg-bmwDeep text-gray-300 border border-bmwBorder hover:border-blue-500';
+    bs.className = (workoutType === 'strength') ? activeCls : idleCls;
+    by.className = (workoutType === 'yoga') ? activeCls : idleCls;
+
+    const hint = document.getElementById('wt-hint');
+    if (hint) {
+        const last = (STATE.workout_stats && STATE.workout_stats.last_wtype) || '';
+        if (last) {
+            hint.innerText = 'Прошлый раз была ' + wtLabel(last) + ' — сегодня система предлагает ' + wtLabel(last === 'strength' ? 'yoga' : 'strength') + '. Можно переключить вручную.';
+        } else {
+            hint.innerText = 'Тренировок пока не было — начнём с силовой. Дальше дни будут чередоваться.';
+        }
+    }
+
+    document.querySelectorAll('[data-wtcount]').forEach(btn => {
+        const n = parseInt(btn.getAttribute('data-wtcount'));
+        if (n === workoutCount) {
+            btn.className = 'px-5 py-3 rounded-xl text-sm font-bold border border-blue-400 bg-blue-600 text-white shadow-[0_0_18px_rgba(59,130,246,0.35)]';
+        } else {
+            btn.className = 'px-5 py-3 rounded-xl text-sm font-bold border border-bmwBorder bg-bmwDeep text-gray-300 hover:border-blue-500';
+        }
+    });
+}
+
+async function generateWorkout(){
+    if (busy) return;
+    busy = true;
+    try {
+        const res = await api('/api/workout/generate', {wtype: workoutType, count: workoutCount});
+        if (!res || !res.ok) {
+            toast((res && res.error) || 'Не удалось подобрать тренировку', true);
+            return;
+        }
+        workoutDraft = {
+            wtype: res.wtype,
+            warning: res.warning || '',
+            items: res.items.map(i => ({name: i.name, group: i.group, reps: '', done: true}))
+        };
+        renderGeneratedWorkout();
+        if (res.warning) toast(res.warning, true);
+        else toast('⚡ Тренировка подобрана');
+    } catch (e) {
+        console.error(e);
+        toast(netErrorMessage(e), true);
+    } finally {
+        busy = false;
+    }
+}
+
+function renderGeneratedWorkout(){
+    const box = document.getElementById('generated-workout');
+    if (!box) return;
+    if (!workoutDraft || !workoutDraft.items.length) { box.innerHTML = ''; return; }
+
+    const d = workoutDraft;
+    const cnt = d.items.filter(i => i.done).length;
+    const arms = d.items.filter(i => i.group === 'arms').length;
+    const legs = d.items.filter(i => i.group === 'legs').length;
+
+    let head = '<div class="flex items-center justify-between gap-3 mb-4">' +
+        '<div>' +
+            '<p class="fork-eyebrow mb-1">' + wtLabel(d.wtype) + '</p>' +
+            '<p class="text-sm text-gray-400">' + (d.wtype === 'yoga'
+                ? 'Упражнений: ' + d.items.length
+                : 'Руки: ' + arms + ' · Ноги: ' + legs) + '</p>' +
+        '</div>' +
+        '<span class="text-xs font-mono text-blue-400">' + cnt + ' / ' + d.items.length + '</span>' +
+    '</div>';
+
+    const rows = d.items.map((it, i) =>
+        '<div class="flex items-center gap-3 bg-bmwDeep p-4 rounded-xl border border-bmwBorder">' +
+            '<input type="checkbox" class="bmw-checkbox" ' + (it.done ? 'checked' : '') + ' onchange="toggleDraftItem(' + i + ', this.checked)">' +
+            '<div class="min-w-0 flex-1">' +
+                '<div class="text-white text-sm font-semibold break-words">' + escapeHtml(it.name) + '</div>' +
+                '<div class="text-[10px] font-bold uppercase tracking-widest ' + (GROUP_BADGE[it.group] || 'text-gray-400') + '">' +
+                    (it.group === 'yoga' ? 'йога' : (it.group === 'arms' ? 'руки' : 'ноги')) + '</div>' +
+            '</div>' +
+            '<input type="text" value="' + escapeHtml(it.reps || '') + '" placeholder="4 по 15" onchange="setDraftReps(' + i + ', this.value)" class="w-24 sm:w-32 px-3 py-2 bg-bmwCard border border-bmwBorder rounded-lg text-white text-xs placeholder-gray-600 focus:outline-none focus:border-blue-500">' +
+            '<button type="button" onclick="swapDraftItem(' + i + ')" title="Заменить" class="px-3 py-2 rounded-lg bg-bmwCard border border-bmwBorder text-blue-400 text-sm">🔄</button>' +
+        '</div>'
+    ).join('');
+
+    box.innerHTML = head +
+        '<div class="space-y-2 mb-5">' + rows + '</div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+            '<button type="button" onclick="generateWorkout()" class="py-4 bg-bmwDeep hover:bg-bmwBorder text-blue-400 font-bold rounded-xl text-sm border border-blue-500/40">🎲 Пересобрать</button>' +
+            '<button type="button" onclick="saveWorkoutSession()" class="py-4 bmw-btn text-white font-bold rounded-xl text-sm">🦾 Зафиксировать тренировку</button>' +
+        '</div>';
+}
+
+function toggleDraftItem(i, v){ if (workoutDraft) { workoutDraft.items[i].done = !!v; renderGeneratedWorkout(); } }
+
+function setDraftReps(i, v){ if (workoutDraft) { workoutDraft.items[i].reps = String(v || '').trim().slice(0, 100); } }
+
+function swapDraftItem(i){
+    if (!workoutDraft) return;
+    const it = workoutDraft.items[i];
+    const used = new Set(workoutDraft.items.map(x => x.name));
+    const pool = (STATE.exercises || []).filter(e =>
+        (it.group === 'yoga' ? e.group === 'yoga' : e.group === it.group) && !used.has(e.name)
+    );
+    if (!pool.length) { toast('В этой группе больше нет других упражнений', true); return; }
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    workoutDraft.items[i] = {name: pick.name, group: pick.group, reps: it.reps || '', done: it.done};
+    renderGeneratedWorkout();
+}
+
+async function saveWorkoutSession(){
+    if (!workoutDraft) return;
+    const items = workoutDraft.items.filter(i => i.done);
+    if (!items.length) { toast('Отметь хотя бы одно упражнение', true); return; }
+    const res = await send('/api/workout/save', {
+        wtype: workoutDraft.wtype,
+        items: items.map(i => ({name: i.name, group: i.group, reps: i.reps, done: true}))
+    });
+    if (res) {
+        workoutDraft = null;
+        renderGeneratedWorkout();
+        toast('🦾 Тренировка зафиксирована!');
+    }
+}
+
+async function deleteWorkoutSession(id){
+    if (!confirm('Удалить эту тренировку?')) return;
+    await send('/api/workout/session/delete', {id});
+    toast('Тренировка удалена.');
+}
+
+/* --- упражнение по дню --- */
+async function addDayExercise(e){
+    e.preventDefault();
+    const el = document.getElementById('day-exercise-input');
+    const name = (el.value || '').trim();
+    if (!name) return toast('Введи упражнение', true);
+    const res = await send('/api/day-exercises', {name});
+    if (res) { el.value = ''; toast('⚡ Упражнение добавлено в список дня'); }
+}
+
+async function deleteDayExercise(id){
+    if (!confirm('Удалить упражнение из списка дня?')) return;
+    await send('/api/day-exercises/delete', {id});
+}
+
+async function rerollDayExercise(){
+    await send('/api/day-exercise/reroll', {});
+    toast('🎲 Упражнение дня заменено');
+}
+
+async function toggleDayExercise(){
+    await send('/api/day-exercise/done', {});
+}
+
+async function setDayExerciseReps(v){
+    const de = STATE.day_exercise_today || {};
+    await send('/api/day-exercise/done', {reps: v, done: !!de.done});
+}
+
+function renderDayExercise(){
+    const box = document.getElementById('day-exercise-card');
+    if (box) {
+        const de = STATE.day_exercise_today;
+        if (!de) {
+            box.innerHTML = '<p class="text-sm text-gray-500">Список пуст. Добавь упражнения ниже — и одно из них начнёт выпадать каждый день.</p>';
+        } else {
+            box.innerHTML =
+                '<div class="rounded-2xl border ' + (de.done ? 'border-emerald-500/50' : 'border-blue-500/40') + ' bg-bmwDeep p-6">' +
+                    '<div class="flex items-start justify-between gap-4">' +
+                        '<div class="min-w-0">' +
+                            '<p class="fork-eyebrow mb-2">Сегодня</p>' +
+                            '<p class="text-lg sm:text-xl font-bold break-words ' + (de.done ? 'line-through text-gray-500' : 'text-white') + '">' + escapeHtml(de.name) + '</p>' +
+                        '</div>' +
+                        '<button type="button" onclick="rerollDayExercise()" class="shrink-0 px-4 py-3 rounded-xl bg-bmwCard border border-bmwBorder text-blue-400 text-xs font-bold">🎲 Другое</button>' +
+                    '</div>' +
+                    '<div class="flex flex-col sm:flex-row gap-3 mt-5">' +
+                        '<input type="text" value="' + escapeHtml(de.reps || '') + '" placeholder="Объём: напр. 3 подхода / 2 мин" onchange="setDayExerciseReps(this.value)" class="flex-1 px-4 py-3 bg-bmwCard border border-bmwBorder rounded-xl text-white text-sm placeholder-gray-600 focus:outline-none focus:border-blue-500">' +
+                        '<button type="button" onclick="toggleDayExercise()" class="px-6 py-3 rounded-xl font-bold text-sm ' + (de.done ? 'bg-emerald-600/20 border border-emerald-500/50 text-emerald-300' : 'bmw-btn text-white') + '">' + (de.done ? '✅ Сделано' : '⬜ Отметить сделано') + '</button>' +
+                    '</div>' +
+                '</div>';
+        }
+    }
+
+    const admin = document.getElementById('day-exercises-admin');
+    if (admin) {
+        const list = STATE.day_exercises || [];
+        if (!list.length) {
+            admin.innerHTML = '<p class="text-gray-500 text-sm">Пока пусто.</p>';
+        } else {
+            admin.innerHTML = list.map(d =>
+                '<div class="flex items-center justify-between gap-3 bg-bmwDeep px-4 py-3 rounded-xl border border-bmwBorder text-sm">' +
+                    '<span class="text-gray-200 break-words">' + escapeHtml(d.name) + '</span>' +
+                    '<button type="button" onclick="deleteDayExercise(' + d.id + ')" class="text-red-400 hover:text-red-300 font-bold px-2 shrink-0">✕</button>' +
+                '</div>').join('');
+        }
+    }
+}
+
+function renderOverviewDayExercise(){
+    const box = document.getElementById('overview-day-exercise');
+    if (!box) return;
+    const de = STATE.day_exercise_today;
+    if (!de) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    box.classList.remove('hidden');
+    box.innerHTML =
+        '<div class="spotlight-card bg-bmwDark p-6 sm:p-7 rounded-2xl border border-bmwBorder">' +
+            '<div class="flex items-start justify-between gap-3">' +
+                '<div class="min-w-0">' +
+                    '<p class="fork-eyebrow mb-2">⚡ Упражнение дня</p>' +
+                    '<p class="text-base font-bold break-words ' + (de.done ? 'line-through text-gray-500' : 'text-white') + '">' + escapeHtml(de.name) + '</p>' +
+                '</div>' +
+                '<div class="flex gap-2 shrink-0">' +
+                    '<button type="button" onclick="rerollDayExercise()" class="px-3 py-2 rounded-xl bg-bmwDeep border border-bmwBorder text-blue-400 text-xs">🎲</button>' +
+                    '<button type="button" onclick="toggleDayExercise()" class="px-4 py-2 rounded-xl text-xs font-bold ' + (de.done ? 'bg-emerald-600/20 border border-emerald-500/50 text-emerald-300' : 'bmw-btn text-white') + '">' + (de.done ? '✅ Готово' : 'Отметить') + '</button>' +
+                '</div>' +
+            '</div>' +
+        '</div>';
+}
+
+/* --- база упражнений --- */
+async function addExercise(e){
+    e.preventDefault();
+    const nameEl = document.getElementById('exercise-name');
+    const groupEl = document.getElementById('exercise-group');
+    const name = (nameEl.value || '').trim();
+    if (!name) return toast('Введи название упражнения', true);
+    const res = await send('/api/exercises', {name: name, group: groupEl.value});
+    if (res) { nameEl.value = ''; toast('📚 Упражнение в базе'); }
+}
+
+async function deleteExercise(id){
+    if (!confirm('Удалить упражнение из базы?')) return;
+    await send('/api/exercises/delete', {id});
+}
+
+function renderExerciseBase(){
+    const box = document.getElementById('exercise-base');
+    if (!box) return;
+    const list = STATE.exercises || [];
+    const groups = [['arms', '💪 Руки / верх', 'text-blue-400'], ['legs', '🦵 Ноги', 'text-amber-400'], ['yoga', '🧘 Йога', 'text-emerald-400']];
+    let html = '';
+    groups.forEach(([g, title, cl]) => {
+        const items = list.filter(e => e.group === g);
+        html += '<div class="mb-5"><h4 class="text-xs font-bold uppercase tracking-widest ' + cl + ' mb-2">' + title + ' <span class="text-gray-500">(' + items.length + ')</span></h4>';
+        if (!items.length) {
+            html += '<p class="text-gray-500 text-xs">Пусто — добавь упражнения.</p>';
+        } else {
+            html += '<div class="flex flex-wrap gap-2">' + items.map(e =>
+                '<span class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-bmwDeep border border-bmwBorder text-xs text-gray-200">' +
+                    escapeHtml(e.name) +
+                    '<button type="button" onclick="deleteExercise(' + e.id + ')" class="text-red-400 font-bold">✕</button>' +
+                '</span>').join('') + '</div>';
+        }
+        html += '</div>';
+    });
+    box.innerHTML = html;
+}
+
+/* --- динамика --- */
+function renderWorkoutStats(){
+    const st = STATE.workout_stats || {};
+
+    const c = document.getElementById('workout-stats-counters');
+    if (c) {
+        const cells = [
+            ['Всего тренировок', st.total_sessions || 0, 'text-white'],
+            ['Всего упражнений', st.total_items || 0, 'text-blue-400'],
+            ['За 7 дней', st.items_7 || 0, 'text-emerald-400'],
+            ['За 30 дней', st.items_30 || 0, 'text-amber-400'],
+            ['💪 Силовых', st.strength_sessions || 0, 'text-blue-400'],
+            ['🧘 Йоги', st.yoga_sessions || 0, 'text-emerald-400'],
+            ['⚡ Упр. дня сделано', st.day_exercises_done || 0, 'text-amber-400']
+        ];
+        c.innerHTML = cells.map(([t, v, cl]) =>
+            '<div class="bg-bmwDeep p-4 rounded-xl border border-bmwBorder">' +
+                '<span class="block text-[10px] text-gray-400 uppercase">' + t + '</span>' +
+                '<span class="text-xl font-black ' + cl + '">' + v + '</span>' +
+            '</div>').join('');
+    }
+
+    const bars = document.getElementById('workout-stats-bars');
+    if (bars) {
+        const per = st.per_day || [];
+        const max = Math.max(1, ...per.map(p => p.count || 0));
+        bars.innerHTML = per.map(p => {
+            const h = Math.round(100 * (p.count || 0) / max);
+            const label = p.day.slice(8) + '.' + p.day.slice(5, 7);
+            const col = p.wtype === 'yoga' ? '#10b981' : '#3B82F6';
+            return '<div class="flex flex-col items-center gap-1 flex-1 min-w-0">' +
+                '<div class="w-full flex items-end" style="height:80px">' +
+                    '<div style="height:' + Math.max(4, h) + '%;background:' + (p.count ? col : '#1f1f27') + ';width:100%;border-radius:6px"></div>' +
+                '</div>' +
+                '<span class="text-[9px] text-gray-500">' + label + '</span>' +
+            '</div>';
+        }).join('');
+    }
+
+    const top = document.getElementById('workout-stats-top');
+    if (top) {
+        const items = st.top || [];
+        top.innerHTML = items.length
+            ? items.map(i =>
+                '<div class="flex items-center justify-between bg-bmwDeep px-4 py-3 rounded-xl border border-bmwBorder text-xs">' +
+                    '<span class="text-gray-200">' + escapeHtml(i.name) + '</span>' +
+                    '<span class="font-mono text-blue-400 font-bold">' + i.count + '×</span>' +
+                '</div>').join('')
+            : '<p class="text-gray-500 text-xs">Пока нет данных — зафиксируй первую тренировку.</p>';
+    }
+
+    const hist = document.getElementById('workout-history');
+    if (hist) {
+        const sessions = (STATE.workout_sessions || []).slice().reverse().slice(0, 20);
+        if (!sessions.length) {
+            hist.innerHTML = '<p class="text-gray-500 text-xs">Тренировок пока нет.</p>';
+        } else {
+            hist.innerHTML = sessions.map(s =>
+                '<div class="bg-bmwDeep p-5 rounded-xl border border-bmwBorder text-sm">' +
+                    '<div class="flex items-center justify-between gap-3 mb-2">' +
+                        '<span class="font-bold ' + (s.wtype === 'yoga' ? 'text-emerald-400' : 'text-blue-400') + '">' +
+                            wtLabel(s.wtype) + ' <span class="text-gray-500 font-normal">· ' + escapeHtml(s.day) + '</span></span>' +
+                        '<button type="button" onclick="deleteWorkoutSession(' + s.id + ')" class="text-red-400 text-xs font-bold">✕</button>' +
+                    '</div>' +
+                    '<div class="flex flex-wrap gap-2">' + s.items.map(i =>
+                        '<span class="px-2 py-1 rounded-lg bg-bmwCard border border-bmwBorder text-[11px] text-gray-300">' +
+                            escapeHtml(i.name) + (i.reps ? ' · ' + escapeHtml(i.reps) : '') + '</span>').join('') +
+                    '</div>' +
+                '</div>').join('');
+        }
+    }
+}
+
+function renderModalSport(data){
+    const wrap = document.getElementById('modal-sport-wrapper');
+    const list = document.getElementById('modal-sport-list');
+    if (!wrap || !list) return;
+    const parts = [];
+    (data.sport_sessions || []).forEach(s => {
+        parts.push(
+            '<div class="border-l-2 ' + (s.wtype === 'yoga' ? 'border-emerald-500' : 'border-blue-500') + ' pl-3">' +
+                '<div class="text-xs font-bold ' + (s.wtype === 'yoga' ? 'text-emerald-400' : 'text-blue-400') + ' mb-1">' + wtLabel(s.wtype) + '</div>' +
+                '<div class="text-xs text-gray-300 break-words">' +
+                    s.items.map(i => escapeHtml(i.name) + (i.reps ? ' · ' + escapeHtml(i.reps) : '')).join(', ') +
+                '</div>' +
+            '</div>'
+        );
+    });
+    if (data.day_exercise) {
+        parts.push(
+            '<div class="text-xs text-gray-300"><span class="text-amber-400 font-bold">⚡ Упражнение дня:</span> ' +
+                escapeHtml(data.day_exercise.name) + (data.day_exercise.done ? ' ✅' : ' ⬜') +
+                (data.day_exercise.reps ? ' · ' + escapeHtml(data.day_exercise.reps) : '') +
+            '</div>'
+        );
+    }
+    if (!parts.length) { wrap.classList.add('hidden'); list.innerHTML = ''; return; }
+    wrap.classList.remove('hidden');
+    list.innerHTML = parts.join('');
+}
 
 function renderAll(){
     renderProfile();
@@ -1352,6 +1859,11 @@ function renderAll(){
     renderGoalSteps();
     renderAxiomDaily();
     renderAxiomsAdmin();
+    renderDayExercise();
+    renderOverviewDayExercise();
+    renderWorkoutControls();
+    renderExerciseBase();
+    renderWorkoutStats();
     calRenderWeekdays();
     calRenderGrid();
     calRenderStats();
