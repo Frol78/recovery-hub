@@ -1,6 +1,7 @@
 import os
 import json
 import math
+import random
 from datetime import datetime, timedelta
 from functools import wraps
 
@@ -240,6 +241,56 @@ class DailyAxiom(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     text = db.Column(db.String(255), nullable=False)
     category = db.Column(db.String(50), default="Мышление")
+
+
+# ---------- НОВОЕ (3.2): СПОРТ — БАЗА УПРАЖНЕНИЙ, ТРЕНИРОВКИ, УПРАЖНЕНИЕ ДНЯ ----------
+class Exercise(db.Model):
+    """Каталог упражнений для конструктора тренировок."""
+    __tablename__ = "exercise"
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(150), nullable=False)
+    group = db.Column(db.String(20), default="arms")              # arms / legs / yoga
+    workout_type = db.Column(db.String(20), default="strength")   # strength / yoga
+    created_at = db.Column(db.String(50), default="")
+
+
+class DayExercise(db.Model):
+    """Отдельный список «упражнение по дню». С базой тренировок не связан."""
+    __tablename__ = "day_exercise"
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(200), nullable=False)
+    created_at = db.Column(db.String(50), default="")
+
+
+class DayExerciseLog(db.Model):
+    """Какое упражнение дня выпало в конкретную дату и сделано ли оно."""
+    __tablename__ = "day_exercise_log"
+    id = db.Column(db.Integer, primary_key=True)
+    day = db.Column(db.String(10), index=True, nullable=False)
+    name = db.Column(db.String(200), default="")
+    done = db.Column(db.Boolean, default=False)
+    reps = db.Column(db.String(100), default="")
+    updated_at = db.Column(db.String(50), default="")
+
+
+class WorkoutSession(db.Model):
+    """Зафиксированная тренировка: силовая или йога."""
+    __tablename__ = "workout_session"
+    id = db.Column(db.Integer, primary_key=True)
+    day = db.Column(db.String(10), index=True, nullable=False)
+    wtype = db.Column(db.String(20), default="strength")   # strength / yoga
+    created_at = db.Column(db.String(50), default="")
+
+
+class SessionItem(db.Model):
+    """Упражнение внутри тренировки."""
+    __tablename__ = "session_item"
+    id = db.Column(db.Integer, primary_key=True)
+    session_id = db.Column(db.Integer, index=True, nullable=False)
+    name = db.Column(db.String(150), nullable=False)
+    group = db.Column(db.String(20), default="arms")
+    reps = db.Column(db.String(100), default="")
+    done = db.Column(db.Boolean, default=True)
 
 
 def _ensure_column(table, column, ddl_type):
@@ -557,6 +608,197 @@ def compute_risk():
     return {"ok": True, "risk": risk, "band": band, "factors": factors}
 
 
+# ==========================================
+# СПОРТ (3.2): ХЕЛПЕРЫ
+# ==========================================
+def _dt_day(day_str):
+    try:
+        return datetime.strptime(day_str, "%Y-%m-%d")
+    except (ValueError, TypeError):
+        return datetime.now()
+
+
+def pick_day_exercise(day=None, exclude=None):
+    """Ротация по дню года: одна и та же «упражнялка» весь день."""
+    day = day or today_str()
+    pool = DayExercise.query.order_by(DayExercise.id.asc()).all()
+    if not pool:
+        return None
+    if exclude:
+        rest = [p for p in pool if p.name != exclude]
+        if rest:
+            pool = rest
+    idx = _dt_day(day).timetuple().tm_yday % len(pool)
+    return pool[idx]
+
+
+def get_day_exercise_log(day=None, create=True):
+    day = day or today_str()
+    log = DayExerciseLog.query.filter_by(day=day).first()
+    if log is not None:
+        return log
+    pick = pick_day_exercise(day)
+    if pick is None or not create:
+        return None
+    log = DayExerciseLog(day=day, name=pick.name, done=False, reps="",
+                         updated_at=datetime.now().isoformat())
+    db.session.add(log)
+    db.session.commit()
+    return log
+
+
+def day_exercise_payload():
+    log = get_day_exercise_log(today_str())
+    if log is None:
+        return None
+    return {"id": log.id, "day": log.day, "name": log.name,
+            "done": bool(log.done), "reps": log.reps or ""}
+
+
+def _pick_random(items, n):
+    items = list(items)
+    if n <= 0 or not items:
+        return []
+    if n >= len(items):
+        return items
+    return random.sample(items, n)
+
+
+def build_workout(wtype, count):
+    """Подбор тренировки: руки/ноги ~50/50 по количеству, либо йога."""
+    count = max(1, min(20, int(count or 6)))
+    wtype = "yoga" if wtype == "yoga" else "strength"
+    items = []
+    warning = ""
+
+    if wtype == "yoga":
+        pool = Exercise.query.filter_by(workout_type="yoga").order_by(Exercise.id.asc()).all()
+        if not pool:
+            return {"ok": False, "error": "В базе пока нет упражнений по йоге. Добавь их в «Базу упражнений»."}
+        picked = _pick_random(pool, count)
+        items = [{"name": e.name, "group": "yoga", "reps": ""} for e in picked]
+        if len(items) < count:
+            warning = "В базе йоги только " + str(len(items)) + " упр. — взял сколько есть."
+    else:
+        arms_pool = Exercise.query.filter_by(workout_type="strength", group="arms").order_by(Exercise.id.asc()).all()
+        legs_pool = Exercise.query.filter_by(workout_type="strength", group="legs").order_by(Exercise.id.asc()).all()
+        if not arms_pool and not legs_pool:
+            return {"ok": False, "error": "В базе пока нет силовых упражнений. Добавь их в «Базу упражнений»."}
+
+        arms_n = (count + 1) // 2
+        legs_n = count - arms_n
+
+        arms_pick = _pick_random(arms_pool, arms_n)
+        legs_pick = _pick_random(legs_pool, legs_n)
+
+        missing = count - len(arms_pick) - len(legs_pick)
+        if missing > 0:
+            used_arms = {e.id for e in arms_pick}
+            used_legs = {e.id for e in legs_pick}
+            spare = ([e for e in arms_pool if e.id not in used_arms] +
+                     [e for e in legs_pool if e.id not in used_legs])
+            for e in _pick_random(spare, missing):
+                if e.group == "arms":
+                    arms_pick.append(e)
+                else:
+                    legs_pick.append(e)
+
+        items = ([{"name": e.name, "group": "arms", "reps": ""} for e in arms_pick] +
+                 [{"name": e.name, "group": "legs", "reps": ""} for e in legs_pick])
+        if len(items) < count:
+            warning = "В базе не хватает упражнений: подобрано " + str(len(items)) + " из " + str(count) + "."
+
+    random.shuffle(items)
+    return {
+        "ok": True,
+        "wtype": wtype,
+        "count": len(items),
+        "arms": sum(1 for i in items if i["group"] == "arms"),
+        "legs": sum(1 for i in items if i["group"] == "legs"),
+        "yoga": sum(1 for i in items if i["group"] == "yoga"),
+        "items": items,
+        "warning": warning,
+    }
+
+
+def _sessions_with_items():
+    sessions = WorkoutSession.query.order_by(WorkoutSession.day.asc(), WorkoutSession.id.asc()).all()
+    by_sid = {}
+    for it in SessionItem.query.all():
+        by_sid.setdefault(it.session_id, []).append(it)
+    out = []
+    for s in sessions:
+        out.append({
+            "id": s.id, "day": s.day, "wtype": s.wtype, "created_at": s.created_at or "",
+            "items": [
+                {"id": it.id, "name": it.name, "group": it.group,
+                 "reps": it.reps or "", "done": bool(it.done)}
+                for it in by_sid.get(s.id, [])
+            ],
+        })
+    return out
+
+
+def workout_stats_payload():
+    sessions = _sessions_with_items()
+    today = datetime.now().date()
+    days7 = {(today - timedelta(days=i)).isoformat() for i in range(7)}
+    days30 = {(today - timedelta(days=i)).isoformat() for i in range(30)}
+
+    def _done(s):
+        return [i for i in s["items"] if i["done"]]
+
+    total_sessions = len(sessions)
+    strength_sessions = sum(1 for s in sessions if s["wtype"] == "strength")
+
+    per_day = []
+    for i in range(13, -1, -1):
+        d = (today - timedelta(days=i)).isoformat()
+        ds = [s for s in sessions if s["day"] == d]
+        per_day.append({
+            "day": d,
+            "count": sum(len(_done(s)) for s in ds),
+            "wtype": ds[-1]["wtype"] if ds else "",
+        })
+
+    top = {}
+    for s in sessions:
+        for it in _done(s):
+            top[it["name"]] = top.get(it["name"], 0) + 1
+    top_list = sorted(top.items(), key=lambda kv: (-kv[1], kv[0]))[:8]
+
+    return {
+        "total_sessions": total_sessions,
+        "strength_sessions": strength_sessions,
+        "yoga_sessions": total_sessions - strength_sessions,
+        "total_items": sum(len(_done(s)) for s in sessions),
+        "items_7": sum(len(_done(s)) for s in sessions if s["day"] in days7),
+        "items_30": sum(len(_done(s)) for s in sessions if s["day"] in days30),
+        "per_day": per_day,
+        "top": [{"name": n, "count": c} for n, c in top_list],
+        "day_exercises_done": DayExerciseLog.query.filter_by(done=True).count(),
+        "last_wtype": sessions[-1]["wtype"] if sessions else "",
+        "last_day": sessions[-1]["day"] if sessions else "",
+    }
+
+
+def activity_map():
+    """Для календаря: day -> {s: силовых упр., y: йога-упр., d: упражнение дня сделано}."""
+    act = {}
+    counts = {}
+    for it in SessionItem.query.all():
+        counts[it.session_id] = counts.get(it.session_id, 0) + (1 if it.done else 0)
+    for s in WorkoutSession.query.all():
+        d = act.setdefault(s.day, {"s": 0, "y": 0, "d": False})
+        if s.wtype == "yoga":
+            d["y"] += counts.get(s.id, 0)
+        else:
+            d["s"] += counts.get(s.id, 0)
+    for log in DayExerciseLog.query.filter_by(done=True).all():
+        act.setdefault(log.day, {"s": 0, "y": 0, "d": False})["d"] = True
+    return act
+
+
 def state_payload():
     profile = get_profile()
     board = get_board()
@@ -644,6 +886,18 @@ def state_payload():
             {"id": a.id, "text": a.text, "category": a.category or "Мышление"}
             for a in axioms
         ],
+        "exercises": [
+            {"id": e.id, "name": e.name, "group": e.group, "workout_type": e.workout_type}
+            for e in Exercise.query.order_by(Exercise.id.asc()).all()
+        ],
+        "day_exercises": [
+            {"id": d.id, "name": d.name}
+            for d in DayExercise.query.order_by(DayExercise.id.asc()).all()
+        ],
+        "day_exercise_today": day_exercise_payload(),
+        "workout_sessions": _sessions_with_items(),
+        "workout_stats": workout_stats_payload(),
+        "activity": activity_map(),
     }
 
 
@@ -677,6 +931,8 @@ def api_day_details():
         d_ru_prefix = day
 
     workouts = WorkoutRecord.query.filter(WorkoutRecord.date.like(f"%{d_ru_prefix}%")).all()
+    sport_sessions = [x for x in _sessions_with_items() if x["day"] == day]
+    de_log = DayExerciseLog.query.filter_by(day=day).first()
 
     slip_analysis = None
     if mark and mark.note:
@@ -695,6 +951,10 @@ def api_day_details():
         },
         "goals": [{"id": g.id, "text": g.text, "completed": bool(g.completed)} for g in goals],
         "workouts": [{"workout_type": w.workout_type, "exercise_name": w.exercise_name, "reps_data": w.reps_data} for w in workouts],
+        "sport_sessions": sport_sessions,
+        "day_exercise": None if de_log is None else {
+            "name": de_log.name, "done": bool(de_log.done), "reps": de_log.reps or ""
+        },
     })
 
 
@@ -1179,6 +1439,160 @@ def api_risk():
     return jsonify(compute_risk())
 
 
+# ---------- СПОРТ 3.2: БАЗА УПРАЖНЕНИЙ ----------
+@app.route("/api/exercises", methods=["GET", "POST"])
+@require_auth
+def api_exercises():
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        name = (data.get("name") or "").strip()[:150]
+        group = (data.get("group") or "").strip().lower()
+        if group not in ("arms", "legs", "yoga"):
+            group = "arms"
+        wtype = "yoga" if group == "yoga" else "strength"
+        if name and not Exercise.query.filter_by(name=name, group=group).first():
+            db.session.add(Exercise(
+                name=name, group=group, workout_type=wtype,
+                created_at=datetime.now().strftime("%d.%m.%Y %H:%M"),
+            ))
+            db.session.commit()
+    return jsonify(state_payload())
+
+
+@app.route("/api/exercises/delete", methods=["POST"])
+@require_auth
+def api_exercises_delete():
+    data = request.get_json(silent=True) or {}
+    e_id = data.get("id")
+    if e_id:
+        ex = db.session.get(Exercise, e_id)
+        if ex:
+            db.session.delete(ex)
+            db.session.commit()
+    return jsonify(state_payload())
+
+
+# ---------- УПРАЖНЕНИЕ ДНЯ (отдельный список) ----------
+@app.route("/api/day-exercises", methods=["GET", "POST"])
+@require_auth
+def api_day_exercises():
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        name = (data.get("name") or "").strip()[:200]
+        if name and not DayExercise.query.filter_by(name=name).first():
+            db.session.add(DayExercise(
+                name=name, created_at=datetime.now().strftime("%d.%m.%Y %H:%M")
+            ))
+            db.session.commit()
+    return jsonify(state_payload())
+
+
+@app.route("/api/day-exercises/delete", methods=["POST"])
+@require_auth
+def api_day_exercises_delete():
+    data = request.get_json(silent=True) or {}
+    d_id = data.get("id")
+    if d_id:
+        de = db.session.get(DayExercise, d_id)
+        if de:
+            db.session.delete(de)
+            db.session.commit()
+    return jsonify(state_payload())
+
+
+@app.route("/api/day-exercise/reroll", methods=["POST"])
+@require_auth
+def api_day_exercise_reroll():
+    log = get_day_exercise_log(today_str())
+    if log is not None:
+        pick = pick_day_exercise(today_str(), exclude=log.name)
+        if pick is not None:
+            log.name = pick.name
+            log.done = False
+            log.reps = ""
+            log.updated_at = datetime.now().isoformat()
+            db.session.commit()
+    return jsonify(state_payload())
+
+
+@app.route("/api/day-exercise/done", methods=["POST"])
+@require_auth
+def api_day_exercise_done():
+    data = request.get_json(silent=True) or {}
+    log = get_day_exercise_log(today_str())
+    if log is not None:
+        if "done" in data:
+            log.done = bool(data.get("done"))
+        else:
+            log.done = not bool(log.done)
+        if "reps" in data:
+            log.reps = (data.get("reps") or "").strip()[:100]
+        log.updated_at = datetime.now().isoformat()
+        db.session.commit()
+    return jsonify(state_payload())
+
+
+# ---------- ТРЕНИРОВКИ ----------
+@app.route("/api/workout/generate", methods=["POST"])
+@require_auth
+def api_workout_generate():
+    data = request.get_json(silent=True) or {}
+    return jsonify(build_workout(data.get("wtype") or "strength", data.get("count") or 6))
+
+
+@app.route("/api/workout/save", methods=["POST"])
+@require_auth
+def api_workout_save():
+    data = request.get_json(silent=True) or {}
+    wtype = "yoga" if data.get("wtype") == "yoga" else "strength"
+    items = data.get("items") or []
+    if not isinstance(items, list) or not items:
+        return jsonify({"ok": False, "error": "Пустая тренировка"}), 400
+
+    session = WorkoutSession(day=today_str(), wtype=wtype, created_at=datetime.now().isoformat())
+    db.session.add(session)
+    db.session.flush()
+    saved = 0
+    for it in items[:20]:
+        if not isinstance(it, dict):
+            continue
+        name = (it.get("name") or "").strip()[:150]
+        if not name:
+            continue
+        grp = (it.get("group") or ("yoga" if wtype == "yoga" else "arms"))[:20]
+        db.session.add(SessionItem(
+            session_id=session.id, name=name, group=grp,
+            reps=(it.get("reps") or "").strip()[:100],
+            done=bool(it.get("done", True)),
+        ))
+        saved += 1
+    if saved == 0:
+        db.session.rollback()
+        return jsonify({"ok": False, "error": "Нет отмеченных упражнений"}), 400
+    db.session.commit()
+    return jsonify(state_payload())
+
+
+@app.route("/api/workout/session/delete", methods=["POST"])
+@require_auth
+def api_workout_session_delete():
+    data = request.get_json(silent=True) or {}
+    s_id = data.get("id")
+    if s_id:
+        s = db.session.get(WorkoutSession, s_id)
+        if s:
+            SessionItem.query.filter_by(session_id=s.id).delete()
+            db.session.delete(s)
+            db.session.commit()
+    return jsonify(state_payload())
+
+
+@app.route("/api/workout/stats")
+@require_auth
+def api_workout_stats():
+    return jsonify({"ok": True, "stats": workout_stats_payload()})
+
+
 @app.route("/api/reset", methods=["POST"])
 @require_auth
 def api_reset():
@@ -1193,6 +1607,11 @@ def api_reset():
     UrgeLog.query.delete()
     LifeGoal.query.delete()
     DailyAxiom.query.delete()
+    SessionItem.query.delete()
+    WorkoutSession.query.delete()
+    DayExerciseLog.query.delete()
+    DayExercise.query.delete()
+    Exercise.query.delete()
     Profile.query.delete()
     db.session.commit()
     return jsonify(state_payload())
